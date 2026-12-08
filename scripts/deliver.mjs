@@ -60,9 +60,22 @@ const KIT_REPO = (() => {
   return m[1];
 })();
 // The scene's source at the master's commit, imports rewritten from relative paths to the kit package.
+// The header's install steps download <pkg>-<ver>.tgz from release v<ver>, so that release must carry it.
+const releaseAssets = new Map();
+function requireReleaseAsset(pkg, ver) {
+  const tag = `v${ver}`;
+  if (!releaseAssets.has(tag)) {
+    const r = spawnSync('gh', ['release', 'view', tag, '--repo', KIT_REPO, '--json', 'assets', '--jq', '.assets[].name'], { encoding: 'utf8' });
+    releaseAssets.set(tag, r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null);
+  }
+  const names = releaseAssets.get(tag);
+  if (!names) throw new Error(`release ${tag} of ${KIT_REPO} was not found; publish it with ${pkg}-${ver}.tgz (npm pack of the tag) before delivering scene scripts`);
+  if (!names.includes(`${pkg}-${ver}.tgz`)) throw new Error(`release ${tag} of ${KIT_REPO} has no asset ${pkg}-${ver}.tgz (it has: ${names.join(', ') || 'none'})`);
+}
 function sidecar(pageId, stem, rec) {
   const v = rec.versions;
   if (!v.commit || v.dirty) throw new Error(`${pageId}: master ${stem} was rendered from a dirty or unknown tree; re-render it from a clean checkout`);
+  requireReleaseAsset(...v.kit.split('@'));
   const src = run('git', ['-C', KIT_ROOT, 'show', `${v.commit}:${rec.scene}`]);
   const dir = path.posix.dirname(rec.scene);
   const [pkg, ver] = v.kit.split('@');
