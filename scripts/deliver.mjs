@@ -16,9 +16,10 @@
 //            release, the renderer and how to render it; and toolchain.json (sample-books'
 //            scene-scripts/1): the release tarball's URL and sha256, the kit's exact dependency
 //            pins, the Node version and the render arguments, which every header repeats. All picks
-//            must share one toolchain. No absolute paths are written. Needs the gh CLI and, for the
-//            kit version, a GitHub release v<version> carrying the <name>-<version>.tgz asset (npm
-//            pack of the tag) with its sha256; delivery stops if either is missing. The tarball must be
+//            must share one toolchain. No absolute paths are written. Needs the gh CLI, curl, tar and
+//            network access (it downloads the release tarball), and for the kit version a GitHub
+//            release v<version> carrying the <name>-<version>.tgz asset (npm pack of the tag) with its
+//            sha256; delivery stops if any of these is missing. The tarball must be
 //            the master's commit: the tag must resolve to it, the download must match GitHub's sha256,
 //            and every file in it must equal that file at the commit. The book's title is the first
 //            line (# <title>) of ../../manuscript.md from --to, and the edition is the name of the --to
@@ -222,7 +223,12 @@ if (dry) { console.log('dry run: nothing written'); process.exit(0); }
 fs.mkdirSync(to, { recursive: true });
 // Each file lands whole (a temporary name, then a rename). toolchain.json goes first: if the delivery stops
 // part way, the headers still name the old toolchain and sample-books' check reports the mismatch.
-const place = (name, write) => { const t = path.join(to, `.${name}.partial`); write(t); fs.renameSync(t, path.join(to, name)); };
+// A temporary file left by an interrupted delivery is removed first, and one that fails to write is removed.
+for (const f of fs.readdirSync(to)) if (/^\..+\.partial$/.test(f)) fs.rmSync(path.join(to, f));
+const place = (name, write) => {
+  const t = path.join(to, `.${name}.partial`);
+  try { write(t); fs.renameSync(t, path.join(to, name)); } catch (e) { fs.rmSync(t, { force: true }); throw e; }
+};
 if (toolchain) place('toolchain.json', (f) => fs.writeFileSync(f, toolchainJson(toolchain.t)));
 for (const [pageId, o] of Object.entries(out)) {
   for (const f of fs.readdirSync(to)) {
