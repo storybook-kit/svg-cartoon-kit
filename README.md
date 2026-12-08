@@ -9,7 +9,7 @@ No image-generation model is involved at any step. Every character, place and st
 - **Renderer:** [resvg](https://github.com/linebender/resvg) through `@resvg/resvg-js`, pinned to an exact version in `package.json` and `package-lock.json` (with its platform binary). No browser and no system fonts are used for art.
 - **Randomness:** only the seeded generator in `src/core/rng.mjs`. Each element draws from its own named stream (`rng(seed, 'grass')`), so adding marks to one element never moves another. `bin/render.mjs` refuses a scene whose source calls `Math.random`.
 - **Numbers:** every coordinate written to SVG is rounded to two decimals (`fmt` in `src/core/geom.mjs`), so the SVG text is stable.
-- **Record:** each render writes a JSON file beside the PNG with the sha256 of the SVG and the PNG, the scene options and the tool versions (kit, git commit, Node, V8, resvg-js, platform).
+- **Record:** each render writes a JSON file beside the PNG with the sha256 of the SVG and the PNG, the scene options and the tool versions (kit, Node, V8, resvg-js, platform, and the git commit when rendered from a clone of the kit).
 - **Proof:** `bin/determinism.mjs` renders each scene twice, each time in a fresh Node process into its own empty folder, and compares both hashes.
 
 ## Use
