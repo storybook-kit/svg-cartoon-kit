@@ -18,9 +18,12 @@
 //            pins, the Node version and the render arguments, which every header repeats. All picks
 //            must share one toolchain. No absolute paths are written. Needs the gh CLI and, for the
 //            kit version, a GitHub release v<version> carrying the <name>-<version>.tgz asset (npm
-//            pack of the tag) with its sha256; delivery stops if either is missing. The book's title
-//            is the first line (# <title>) of ../../manuscript.md from --to, and the edition is the
-//            name of the --to folder.
+//            pack of the tag) with its sha256; delivery stops if either is missing. The tarball must be
+//            the master's commit: the tag must resolve to it, the download must match GitHub's sha256,
+//            and every file in it must equal that file at the commit. The book's title is the first
+//            line (# <title>) of ../../manuscript.md from --to, and the edition is the name of the --to
+//            folder. Without --sources, a folder that already holds scene scripts or a toolchain.json
+//            is refused, so they never fall out of step with the pages.
 // --dry      check everything, write nothing
 //
 // The sample books' limits are checked before anything is written: 2:1, at least 3000 x 1500,
@@ -28,6 +31,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 const argv = process.argv.slice(2);
@@ -68,9 +72,11 @@ const KIT_REPO = (() => {
 })();
 // The scene's source at the master's commit, imports rewritten from relative paths to the kit package.
 // The header's install steps download <pkg>-<ver>.tgz from release v<ver> and check its sha256, so that
-// release must carry it, and GitHub must report its digest.
+// release must carry it, GitHub must report its digest, and the file must be the commit the masters were
+// rendered from: the tag resolves to it, and every file in the tarball equals that file at the commit.
 const releaseAssets = new Map();
-function releaseAsset(pkg, ver) {
+const verifiedTarballs = new Map();
+function releaseAsset(pkg, ver, commit) {
   const tag = `v${ver}`;
   if (!releaseAssets.has(tag)) {
     const r = spawnSync('gh', ['release', 'view', tag, '--repo', KIT_REPO, '--json', 'assets'], { encoding: 'utf8' });
@@ -88,24 +94,45 @@ function releaseAsset(pkg, ver) {
   const sha = /^sha256:([0-9a-f]{64})$/.exec(a.digest ?? '')?.[1];
   if (!sha) throw new Error(`GitHub reports no sha256 for ${a.name} in release ${tag} of ${KIT_REPO}`);
   if (!/^https:\/\/\S+\/[^/\s]+\.tgz$/.test(a.url)) throw new Error(`${a.name} in release ${tag} has no https download URL (${a.url})`);
-  return { url: a.url, file: a.name, sha256: sha };
+  const key = `${tag} ${commit}`;
+  if (!verifiedTarballs.has(key)) verifiedTarballs.set(key, verifyTarball(a, tag, sha, pkg, ver, commit));
+  const deps = verifiedTarballs.get(key);
+  if (deps instanceof Error) throw deps;
+  return { url: a.url, file: a.name, sha256: sha, deps };
+}
+// The dependencies of a release tarball that is the given commit, file for file; or the Error saying why not.
+function verifyTarball(a, tag, sha, pkg, ver, commit) {
+  try {
+    const tagCommit = run('gh', ['api', `repos/${KIT_REPO}/commits/${tag}`, '--jq', '.sha'], { stderr: false }).trim();
+    if (tagCommit !== commit) throw new Error(`release ${tag} of ${KIT_REPO} is commit ${tagCommit.slice(0, 12)}, but the masters were rendered at ${commit.slice(0, 12)}`);
+    const tgz = path.join(tmp, a.name);
+    run('curl', ['-fsSL', '-o', tgz, a.url]);
+    const got = crypto.createHash('sha256').update(fs.readFileSync(tgz)).digest('hex');
+    if (got !== sha) throw new Error(`${a.url} downloads with sha256 ${got}, GitHub reports ${sha}`);
+    const files = run('tar', ['-tzf', tgz], { stderr: false }).split('\n').filter(Boolean);
+    const dir = fs.mkdtempSync(path.join(tmp, `${tag}-`));
+    run('tar', ['-xzf', tgz, '-C', dir]);
+    for (const f of files) {
+      const rel = f.replace(/^package\//, '');
+      const atCommit = spawnSync('git', ['-C', KIT_ROOT, 'show', `${commit}:${rel}`], { maxBuffer: 64 << 20 });
+      if (atCommit.status !== 0 || !atCommit.stdout.equals(fs.readFileSync(path.join(dir, f)))) throw new Error(`${a.name}: ${rel} is not the file at ${commit.slice(0, 12)}`);
+    }
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'package', 'package.json'), 'utf8'));
+    if (manifest.name !== pkg || manifest.version !== ver) throw new Error(`${a.name} holds ${manifest.name}@${manifest.version}, not ${pkg}@${ver}`);
+    return manifest.dependencies ?? {};
+  } catch (e) { return e; }
 }
 // The toolchain a master was rendered with, as sample-books' toolchain.json (scene-scripts/1) records it.
-// The pins are the kit's dependencies at that commit, which must be exact versions; the record must name
-// the same resvg-js.
-const toolchains = new Map();
+// The pins are the dependencies of the release tarball, which must be exact versions; the record must
+// name the same resvg-js.
 function toolchainOf(pageId, rec) {
   const v = rec.versions;
   if (!v.commit || v.dirty) throw new Error(`${pageId}: master was rendered from a dirty or unknown tree; re-render it from a clean checkout`);
   const [pkg, ver] = v.kit.split('@');
-  if (!toolchains.has(v.commit)) {
-    const deps = JSON.parse(run('git', ['-C', KIT_ROOT, 'show', `${v.commit}:package.json`], { stderr: false })).dependencies ?? {};
-    for (const [k, d] of Object.entries(deps)) if (!/^\d+\.\d+\.\d+$/.test(d)) throw new Error(`${pageId}: the kit's dependency ${k} at ${v.commit.slice(0, 12)} is ${d}, not an exact version`);
-    toolchains.set(v.commit, deps);
-  }
-  const pins = toolchains.get(v.commit);
-  if (pins['@resvg/resvg-js'] !== v.resvg_js) throw new Error(`${pageId}: the record names @resvg/resvg-js ${v.resvg_js}, the kit pins ${pins['@resvg/resvg-js']}`);
-  const asset = releaseAsset(pkg, ver);
+  const asset = releaseAsset(pkg, ver, v.commit);
+  const pins = asset.deps;
+  for (const [k, d] of Object.entries(pins)) if (!/^\d+\.\d+\.\d+$/.test(d)) throw new Error(`${pageId}: ${asset.file} depends on ${k} ${d}, not an exact version`);
+  if (pins['@resvg/resvg-js'] !== v.resvg_js) throw new Error(`${pageId}: the record names @resvg/resvg-js ${v.resvg_js}, ${asset.file} pins ${pins['@resvg/resvg-js']}`);
   return {
     format: 'scene-scripts/1', kit: pkg, version: ver, commit: v.commit.slice(0, 12),
     tarball: asset.url, tarball_sha256: asset.sha256, pins, node: v.node,
@@ -156,6 +183,10 @@ const out = {};
 const problems = [];
 let toolchain, book;
 if (argv.includes('--sources')) { try { book = bookOf(to); } catch (e) { problems.push(e.message); } }
+else if (fs.existsSync(to)) {
+  const held = fs.readdirSync(to).filter((f) => f === 'toolchain.json' || f.endsWith('.js'));
+  if (held.length) problems.push(`${to} holds scene scripts (${held.slice(0, 3).join(', ')}${held.length > 3 ? ', ...' : ''}); deliver with --sources so they stay in step with the pages`);
+}
 for (const [pageId, stem] of Object.entries(picks)) {
   if (!new RegExp(`^${pageId}_v\\d+$`).test(stem)) { problems.push(`${pageId}: master "${stem}" is not ${pageId}_vN`); continue; }
   const png = path.join(masters, `${stem}.png`);
@@ -185,19 +216,22 @@ for (const [pageId, stem] of Object.entries(picks)) {
   }
   console.log(`${pageId}  ${stem}.webp  ${w}x${h}  ${bytes} bytes${ocr}`);
 }
-if (problems.length) { problems.forEach((p) => console.error(`problem: ${p}`)); process.exit(1); }
+if (problems.length) { [...new Set(problems)].forEach((p) => console.error(`problem: ${p}`)); process.exit(1); }
 if (dry) { console.log('dry run: nothing written'); process.exit(0); }
 
 fs.mkdirSync(to, { recursive: true });
+// Each file lands whole (a temporary name, then a rename). toolchain.json goes first: if the delivery stops
+// part way, the headers still name the old toolchain and sample-books' check reports the mismatch.
+const place = (name, write) => { const t = path.join(to, `.${name}.partial`); write(t); fs.renameSync(t, path.join(to, name)); };
+if (toolchain) place('toolchain.json', (f) => fs.writeFileSync(f, toolchainJson(toolchain.t)));
 for (const [pageId, o] of Object.entries(out)) {
   for (const f of fs.readdirSync(to)) {
     if (new RegExp(`^${pageId}_v\\d+\\.(webp|png|js)$`).test(f) && f !== `${o.stem}.webp` && f !== `${o.stem}.js`) fs.rmSync(path.join(to, f));
   }
-  fs.copyFileSync(o.webp, path.join(to, `${o.stem}.webp`));
-  if (o.js) fs.writeFileSync(path.join(to, `${o.stem}.js`), o.js);
+  place(`${o.stem}.webp`, (f) => fs.copyFileSync(o.webp, f));
+  if (o.js) place(`${o.stem}.js`, (f) => fs.writeFileSync(f, o.js));
 }
 const record = Object.fromEntries(Object.entries(out).map(([k, o]) => [k, `${o.stem}.webp`]));
-fs.writeFileSync(path.join(to, 'picks.json'), JSON.stringify(record, null, 1) + '\n');
-if (toolchain) fs.writeFileSync(path.join(to, 'toolchain.json'), toolchainJson(toolchain.t));
+place('picks.json', (f) => fs.writeFileSync(f, JSON.stringify(record, null, 1) + '\n'));
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${Object.keys(out).length} pages written to ${to} (${run('cwebp', ['-version']).trim()})`);
