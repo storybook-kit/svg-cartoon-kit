@@ -72,7 +72,7 @@ make verify
 
 `src/edition/quiet.mjs` measures the words area the way a lettering kit's quiet mask does: on the 3000 x 1500 frame, in 10 px cells, a cell is busy when its luminance standard deviation is over 9 or the range of the 3 x 3 cell means around it is over 14; busy cells grow 40 px; text keeps 90 px inside the frame and out of x 1390 to 1610. A page passes when its words area has no busy cell.
 
-`scenes/puddle/` is the cartoon edition of the sample book, one scene per page, staged through `common.mjs`. `scripts/edition.mjs draft|master [PAGE ...]` renders drafts with quiet maps, or kept 3200 x 1600 masters that must pass every rule. `scripts/deliver.mjs` turns the picked masters into the sample books' format (WebP at quality 92, `picks.json`) with each page's scene source beside it.
+`scenes/puddle/` is the cartoon edition of the sample book, one scene per page, staged through `common.mjs`. `scripts/edition.mjs draft|master [PAGE ...]` renders drafts with quiet maps, or kept 3200 x 1600 masters that must pass every rule. `scripts/deliver.mjs` turns the picked masters into the sample books' format (WebP at quality 92, `picks.json`). With `--sources`, it also writes each page's scene source beside its WebP and the edition's `toolchain.json`. The book's title is read from `../../manuscript.md` relative to `--to`, and the edition name is the `--to` folder's name. The release tarball must be the masters' commit, file for file.
 
 ## Layout
 
