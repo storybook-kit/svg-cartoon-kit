@@ -7,4 +7,4 @@ syntax:
 	for f in $$(git ls-files '*.mjs'); do node --check "$$f" || exit 1; done
 
 test:
-	node --test test/
+	node --test test/*.test.mjs
