@@ -14,7 +14,7 @@ No image-generation model is involved at any step. Every character, place and st
 
 ## Use
 
-In a clone: `npm ci`, then the commands below. In another project: `npm install github:storybook-kit/svg-cartoon-kit#v0.1.0`; a scene there imports the kit as `svg-cartoon-kit/<path>` and renders with `node node_modules/svg-cartoon-kit/bin/render.mjs <scene>`.
+In a clone: `npm ci`, then the commands below. In another project: download `svg-cartoon-kit-<version>.tgz` from a [release](https://github.com/storybook-kit/svg-cartoon-kit/releases) and `npm install ./svg-cartoon-kit-<version>.tgz` (npm 12 refuses git and URL dependencies by default); a scene there imports the kit as `svg-cartoon-kit/<path>` and renders with `node node_modules/svg-cartoon-kit/bin/render.mjs <scene>`.
 
 ```
 npm ci

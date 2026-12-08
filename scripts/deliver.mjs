@@ -13,7 +13,9 @@
 // --sources  also write <PAGE-ID>_vN.js beside each WebP: the page's scene source at the commit its
 //            master was rendered from (read from the master's JSON record, which must be clean),
 //            with its imports pointed at the installed kit package and a header naming the kit
-//            release, the renderer and how to render it. No absolute paths are written.
+//            release, the renderer and how to render it. No absolute paths are written. Needs the
+//            gh CLI and, for each master's kit version, a GitHub release v<version> carrying the
+//            <name>-<version>.tgz asset (npm pack of the tag); delivery stops if either is missing.
 // --dry      check everything, write nothing
 //
 // The sample books' limits are checked before anything is written: 2:1, at least 3000 x 1500,
@@ -50,20 +52,40 @@ function ocrWords(png) {
   return { high: [...high], low: [...low] };
 }
 const KIT_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-// The kit's GitHub repository as an npm install spec, from package.json's repository field.
-const KIT_INSTALL = (() => {
+// The kit's GitHub repository (owner/name), from package.json's repository field. Each release carries
+// the npm pack tarball as an asset; npm 12 refuses git and URL dependencies by default, so a reader
+// downloads it and installs the file.
+const KIT_REPO = (() => {
   const url = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'package.json'), 'utf8')).repository?.url ?? '';
   const m = url.match(/github\.com[/:]([^/]+\/[^/.]+)/);
   if (!m) throw new Error(`package.json's repository (${url || 'none'}) is not a GitHub repository`);
-  return `github:${m[1]}`;
+  return m[1];
 })();
 // The scene's source at the master's commit, imports rewritten from relative paths to the kit package.
+// The header's install steps download <pkg>-<ver>.tgz from release v<ver>, so that release must carry it.
+const releaseAssets = new Map();
+function requireReleaseAsset(pkg, ver) {
+  const tag = `v${ver}`;
+  if (!releaseAssets.has(tag)) {
+    const r = spawnSync('gh', ['release', 'view', tag, '--repo', KIT_REPO, '--json', 'assets', '--jq', '.assets[].name'], { encoding: 'utf8' });
+    if (r.error) throw new Error(`--sources needs the gh CLI to check release ${tag} of ${KIT_REPO} (${r.error.code ?? r.error.message})`);
+    if (r.status !== 0) {
+      const why = r.stderr.trim();
+      if (/release not found/i.test(why)) throw new Error(`release ${tag} of ${KIT_REPO} was not found; publish it with ${pkg}-${ver}.tgz (npm pack of the tag) before delivering scene scripts`);
+      throw new Error(`could not check release ${tag} of ${KIT_REPO} with gh (sign in with gh auth login if needed): ${why}`);
+    }
+    releaseAssets.set(tag, r.stdout.split('\n').filter(Boolean));
+  }
+  const names = releaseAssets.get(tag);
+  if (!names.includes(`${pkg}-${ver}.tgz`)) throw new Error(`release ${tag} of ${KIT_REPO} has no asset ${pkg}-${ver}.tgz (it has: ${names.join(', ') || 'none'})`);
+}
 function sidecar(pageId, stem, rec) {
   const v = rec.versions;
   if (!v.commit || v.dirty) throw new Error(`${pageId}: master ${stem} was rendered from a dirty or unknown tree; re-render it from a clean checkout`);
+  requireReleaseAsset(...v.kit.split('@'));
   const src = run('git', ['-C', KIT_ROOT, 'show', `${v.commit}:${rec.scene}`]);
   const dir = path.posix.dirname(rec.scene);
-  const pkg = v.kit.split('@')[0];
+  const [pkg, ver] = v.kit.split('@');
   const body = src.replace(/(from\s+|import\s*\(\s*)(['"])(\.{1,2}\/[^'"]+)\2/g, (m, pre, q, rel) => `${pre}${q}${pkg}/${path.posix.normalize(path.posix.join(dir, rel))}${q}`);
   if (/['"]\.{1,2}\//.test(body.replace(/^\s*\/\/.*$/gm, ''))) throw new Error(`${pageId}: a relative import was left in ${rec.scene}`);
   const opts = Object.entries(rec.options).map(([k, val]) => `--set ${k}=${val}`).join(' ');
@@ -71,7 +93,9 @@ function sidecar(pageId, stem, rec) {
     `// ${stem}: page ${pageId} of the cartoon edition of "The Best Puddle in the Whole Farmyard".`,
     `// Rendered with the kit ${v.kit} at commit ${v.commit.slice(0, 12)}, @resvg/resvg-js ${v.resvg_js}, Node ${v.node}.`,
     `// This is ${rec.scene} from that commit, its imports pointed at the installed kit package.`,
-    `// To render, in a project with the kit installed (npm install ${KIT_INSTALL}#v${v.kit.split('@')[1]}):`,
+    `// To render, install the kit's release in a project and run its renderer on this file:`,
+    `//   curl -fLO https://github.com/${KIT_REPO}/releases/download/v${ver}/${pkg}-${ver}.tgz`,
+    `//   npm install ./${pkg}-${ver}.tgz`,
     `//   node node_modules/${pkg}/bin/render.mjs ${stem}.js ${opts} --width ${rec.render_width}`,
     `// That renders the lossless master, ${rec.width} x ${rec.height}, sha256 ${rec.png_sha256}.`,
     `// The WebP beside this file is that master through cwebp -q 92 -m 6.`,
