@@ -63,9 +63,13 @@ export function toolVersions() {
   const pkg = readJson(path.join(ROOT, 'package.json'));
   const resvgDir = packageDir('@resvg/resvg-js', import.meta.url);
   const resvgPkg = readJson(path.join(resvgDir, 'package.json'));
-  const native = `@resvg/resvg-js-${process.platform}-${process.arch}`;
+  // The platform package holding the native binary: resvg-js lists one per platform, some with a
+  // libc or toolchain suffix (linux-x64-gnu, win32-x64-msvc); npm installs only the one that fits.
+  let native = `@resvg/resvg-js-${process.platform}-${process.arch}`;
   let nativeVersion = null;
-  try { nativeVersion = readJson(path.join(packageDir(native, path.join(resvgDir, 'package.json')), 'package.json')).version; } catch {}
+  for (const name of Object.keys(resvgPkg.optionalDependencies ?? {}).filter((n) => n === native || n.startsWith(`${native}-`))) {
+    try { nativeVersion = readJson(path.join(packageDir(name, path.join(resvgDir, 'package.json')), 'package.json')).version; native = name; break; } catch {}
+  }
   const { commit, dirty } = kitGit();
   return {
     kit: `${pkg.name}@${pkg.version}`,

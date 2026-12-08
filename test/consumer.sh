@@ -23,6 +23,10 @@ const there = JSON.parse(fs.readFileSync('out/smoke.json', 'utf8'));
 const fail = (m) => { console.error('consumer check: ' + m); process.exit(1); };
 if (there.png_sha256 !== here.png_sha256) fail('the installed kit rendered different bytes');
 if (there.versions.resvg_js !== here.versions.resvg_js) fail('resvg-js version ' + there.versions.resvg_js + ', expected ' + here.versions.resvg_js);
+const nativeKey = (v) => Object.keys(v).find((k) => k.startsWith('@resvg/resvg-js-'));
+const native = nativeKey(here.versions);
+if (!native || !here.versions[native]) fail('the record from the checkout names no platform package version');
+if (nativeKey(there.versions) !== native || there.versions[native] !== here.versions[native]) fail('platform package ' + nativeKey(there.versions) + ' ' + there.versions[nativeKey(there.versions)] + ', expected ' + native + ' ' + here.versions[native]);
 if (there.versions.commit !== null) fail('the record names commit ' + there.versions.commit + ', which belongs to the installing project');
-console.log('consumer check: installed kit renders the same bytes, resvg-js ' + there.versions.resvg_js + ', no foreign commit');
+console.log('consumer check: installed kit renders the same bytes, resvg-js ' + there.versions.resvg_js + ', ' + native + ' ' + there.versions[native] + ', no foreign commit');
 "
