@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,18 +32,41 @@ export function renderSvg(svg, { width, fonts = false } = {}) {
 
 function readJson(p) { return JSON.parse(fs.readFileSync(p, 'utf8')); }
 
+// The folder of an installed package, wherever npm put it: inside the kit's own node_modules in a
+// clone, or hoisted into the project that installed the kit.
+function packageDir(name, from) {
+  let dir = path.dirname(createRequire(from).resolve(name));
+  for (;;) {
+    const f = path.join(dir, 'package.json');
+    if (fs.existsSync(f) && readJson(f).name === name) return dir;
+    const up = path.dirname(dir);
+    if (up === dir) throw new Error(`no package.json found for ${name}`);
+    dir = up;
+  }
+}
+
+// The kit's commit, only when the kit's folder is the root of its own git checkout. Installed in
+// another project, it sits inside that project's checkout, whose commit says nothing about the kit.
+function kitGit() {
+  const git = (args) => execFileSync('git', args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  try {
+    if (fs.realpathSync(git(['rev-parse', '--show-toplevel'])) !== fs.realpathSync(ROOT)) return { commit: null, dirty: null };
+    return {
+      commit: git(['rev-parse', 'HEAD']),
+      dirty: git(['status', '--porcelain', '--', 'src', 'bin', 'scenes', 'cast', 'package.json', 'package-lock.json']) !== '',
+    };
+  } catch { return { commit: null, dirty: null }; }
+}
+
 // Versions that decide the bytes of a render.
 export function toolVersions() {
   const pkg = readJson(path.join(ROOT, 'package.json'));
-  const resvgPkg = readJson(path.join(ROOT, 'node_modules', '@resvg', 'resvg-js', 'package.json'));
+  const resvgDir = packageDir('@resvg/resvg-js', import.meta.url);
+  const resvgPkg = readJson(path.join(resvgDir, 'package.json'));
   const native = `@resvg/resvg-js-${process.platform}-${process.arch}`;
   let nativeVersion = null;
-  try { nativeVersion = readJson(path.join(ROOT, 'node_modules', '@resvg', `resvg-js-${process.platform}-${process.arch}`, 'package.json')).version; } catch {}
-  let commit = null, dirty = null;
-  try {
-    commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-    dirty = execFileSync('git', ['status', '--porcelain', '--', 'src', 'bin', 'scenes', 'cast', 'package.json', 'package-lock.json'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() !== '';
-  } catch {}
+  try { nativeVersion = readJson(path.join(packageDir(native, path.join(resvgDir, 'package.json')), 'package.json')).version; } catch {}
+  const { commit, dirty } = kitGit();
   return {
     kit: `${pkg.name}@${pkg.version}`,
     commit, dirty,
