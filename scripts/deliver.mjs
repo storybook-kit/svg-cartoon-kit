@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// Deliver an edition's picked pages to a sample-books art folder: each picked lossless master
+// becomes <PAGE-ID>_vN.webp (cwebp -q 92 -m 6), other versions of a picked page are removed
+// from the folder, and picks.json maps every page id to its file.
+//
+//   node scripts/deliver.mjs --picks editions/puddle/picks.json --masters DIR --to ART_DIR [--ocr] [--dry]
+//
+// --picks    { "PUDDLE-01": "PUDDLE-01_v3", ... }: the master each page uses (DIR/<stem>.png)
+// --masters  the folder of kept masters (bin/render.mjs --keep writes <stem>_vN.png there)
+// --to       the edition's art folder, e.g. <sample-books>/books/the-best-puddle/art/cartoon
+// --ocr      run tesseract on each master; a word of 3 or more letters read at confidence 80 or more
+//            stops the delivery, and low-confidence fragments (texture) are listed
+// --sources  also write <PAGE-ID>_vN.js beside each WebP: the page's scene source at the commit its
+//            master was rendered from (read from the master's JSON record, which must be clean),
+//            with its imports pointed at the installed kit package and a header naming the kit
+//            release, the renderer and how to render it. No absolute paths are written.
+// --dry      check everything, write nothing
+//
+// The sample books' limits are checked before anything is written: 2:1, at least 3000 x 1500,
+// at most 4,000,000 bytes per WebP.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const argv = process.argv.slice(2);
+const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
+const picks = JSON.parse(fs.readFileSync(path.resolve(opt('--picks')), 'utf8'));
+const masters = path.resolve(opt('--masters'));
+const to = path.resolve(opt('--to'));
+const dry = argv.includes('--dry');
+const MAX_BYTES = 4_000_000;
+
+const run = (cmd, args, { stderr = true } = {}) => {
+  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')}: ${r.stderr || r.error}`);
+  return stderr ? r.stdout + r.stderr : r.stdout;
+};
+// Words tesseract reads with confidence at least OCR_CONF, 3 or more letters. Painted texture
+// (grass, petals, planks) gives low-confidence fragments; real lettering reads high.
+const OCR_CONF = 80;
+function ocrWords(png) {
+  const rows = run('tesseract', [png, 'stdout', '--psm', '11', 'tsv'], { stderr: false }).trim().split('\n').slice(1).map((l) => l.split('\t'));
+  const low = new Set(), high = new Set();
+  for (const r of rows) {
+    const conf = +r[10], text = (r[11] || '').trim();
+    if (!/[A-Za-z]{3,}/.test(text)) continue;
+    (conf >= OCR_CONF ? high : low).add(`${text}(${Math.round(conf)})`);
+  }
+  return { high: [...high], low: [...low] };
+}
+const KIT_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// The kit's GitHub repository as an npm install spec, from package.json's repository field.
+const KIT_INSTALL = (() => {
+  const url = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'package.json'), 'utf8')).repository?.url ?? '';
+  const m = url.match(/github\.com[/:]([^/]+\/[^/.]+)/);
+  if (!m) throw new Error(`package.json's repository (${url || 'none'}) is not a GitHub repository`);
+  return `github:${m[1]}`;
+})();
+// The scene's source at the master's commit, imports rewritten from relative paths to the kit package.
+function sidecar(pageId, stem, rec) {
+  const v = rec.versions;
+  if (!v.commit || v.dirty) throw new Error(`${pageId}: master ${stem} was rendered from a dirty or unknown tree; re-render it from a clean checkout`);
+  const src = run('git', ['-C', KIT_ROOT, 'show', `${v.commit}:${rec.scene}`]);
+  const dir = path.posix.dirname(rec.scene);
+  const pkg = v.kit.split('@')[0];
+  const body = src.replace(/(from\s+|import\s*\(\s*)(['"])(\.{1,2}\/[^'"]+)\2/g, (m, pre, q, rel) => `${pre}${q}${pkg}/${path.posix.normalize(path.posix.join(dir, rel))}${q}`);
+  if (/['"]\.{1,2}\//.test(body.replace(/^\s*\/\/.*$/gm, ''))) throw new Error(`${pageId}: a relative import was left in ${rec.scene}`);
+  const opts = Object.entries(rec.options).map(([k, val]) => `--set ${k}=${val}`).join(' ');
+  const head = [
+    `// ${stem}: page ${pageId} of the cartoon edition of "The Best Puddle in the Whole Farmyard".`,
+    `// Rendered with the kit ${v.kit} at commit ${v.commit.slice(0, 12)}, @resvg/resvg-js ${v.resvg_js}, Node ${v.node}.`,
+    `// This is ${rec.scene} from that commit, its imports pointed at the installed kit package.`,
+    `// To render, in a project with the kit installed (npm install ${KIT_INSTALL}#v${v.kit.split('@')[1]}):`,
+    `//   node node_modules/${pkg}/bin/render.mjs ${stem}.js ${opts} --width ${rec.render_width}`,
+    `// That renders the lossless master, ${rec.width} x ${rec.height}, sha256 ${rec.png_sha256}.`,
+    `// The WebP beside this file is that master through cwebp -q 92 -m 6.`,
+    '',
+  ].join('\n');
+  return head + body;
+}
+const pngSize = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-'));
+const out = {};
+const problems = [];
+for (const [pageId, stem] of Object.entries(picks)) {
+  if (!new RegExp(`^${pageId}_v\\d+$`).test(stem)) { problems.push(`${pageId}: master "${stem}" is not ${pageId}_vN`); continue; }
+  const png = path.join(masters, `${stem}.png`);
+  if (!fs.existsSync(png)) { problems.push(`${pageId}: no master ${stem}.png`); continue; }
+  const [w, h] = pngSize(png);
+  if (w !== 2 * h) problems.push(`${pageId}: ${w}x${h} is not 2:1`);
+  if (w < 3000 || h < 1500) problems.push(`${pageId}: ${w}x${h} is under 3000x1500`);
+  const webp = path.join(tmp, `${stem}.webp`);
+  run('cwebp', ['-quiet', '-q', '92', '-m', '6', png, '-o', webp]);
+  const bytes = fs.statSync(webp).size;
+  if (bytes > MAX_BYTES) problems.push(`${pageId}: ${bytes} bytes is over ${MAX_BYTES}`);
+  out[pageId] = { stem, webp, bytes, w, h };
+  if (argv.includes('--sources')) {
+    try { out[pageId].js = sidecar(pageId, stem, JSON.parse(fs.readFileSync(path.join(masters, `${stem}.json`), 'utf8'))); }
+    catch (e) { problems.push(e.message); }
+  }
+  let ocr = '';
+  if (argv.includes('--ocr')) {
+    const { high, low } = ocrWords(png);
+    if (high.length) problems.push(`${pageId}: OCR reads words at confidence ${OCR_CONF}+: ${high.join(' ')}`);
+    ocr = `  OCR: ${high.length} words at ${OCR_CONF}+ confidence, ${low.length} low-confidence fragments${low.length ? ` (${low.slice(0, 6).join(' ')})` : ''}`;
+  }
+  console.log(`${pageId}  ${stem}.webp  ${w}x${h}  ${bytes} bytes${ocr}`);
+}
+if (problems.length) { problems.forEach((p) => console.error(`problem: ${p}`)); process.exit(1); }
+if (dry) { console.log('dry run: nothing written'); process.exit(0); }
+
+fs.mkdirSync(to, { recursive: true });
+for (const [pageId, o] of Object.entries(out)) {
+  for (const f of fs.readdirSync(to)) {
+    if (new RegExp(`^${pageId}_v\\d+\\.(webp|png|js)$`).test(f) && f !== `${o.stem}.webp` && f !== `${o.stem}.js`) fs.rmSync(path.join(to, f));
+  }
+  fs.copyFileSync(o.webp, path.join(to, `${o.stem}.webp`));
+  if (o.js) fs.writeFileSync(path.join(to, `${o.stem}.js`), o.js);
+}
+const record = Object.fromEntries(Object.entries(out).map(([k, o]) => [k, `${o.stem}.webp`]));
+fs.writeFileSync(path.join(to, 'picks.json'), JSON.stringify(record, null, 1) + '\n');
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`${Object.keys(out).length} pages written to ${to} (${run('cwebp', ['-version']).trim()})`);
