@@ -6,7 +6,7 @@
 //   node bin/determinism.mjs <scene.mjs>[::key=value,key=value] ... [--report DIR] [--width PX]
 //
 // Writes determinism.json and determinism.md to the report folder (default
-// out/determinism) and exits 1 if any pair differs.
+// out/determinism in the working directory) and exits 1 if any pair differs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +15,7 @@ import { ROOT, toolVersions } from '../src/render.mjs';
 
 const argv = process.argv.slice(2);
 const ri = argv.indexOf('--report');
-const reportDir = path.resolve(ri >= 0 ? argv[ri + 1] : path.join(ROOT, 'out', 'determinism'));
+const reportDir = path.resolve(ri >= 0 ? argv[ri + 1] : path.join('out', 'determinism'));
 const wi = argv.indexOf('--width');
 const widthArgs = wi >= 0 ? ['--width', argv[wi + 1]] : [];
 const jobs = argv.filter((a, i) => !a.startsWith('--') && !(ri >= 0 && i === ri + 1) && !(wi >= 0 && i === wi + 1));
@@ -27,11 +27,11 @@ let failed = 0;
 for (const job of jobs) {
   const [scene, setStr] = job.split('::');
   const sets = setStr ? setStr.split(',').flatMap((kv) => ['--set', kv]) : [];
-  const name = path.basename(scene, '.mjs') + (setStr ? '_' + setStr.replace(/[^a-z0-9]+/gi, '-') : '');
+  const name = path.basename(scene, path.extname(scene)) + (setStr ? '_' + setStr.replace(/[^a-z0-9]+/gi, '-') : '');
   const runs = [1, 2].map((n) => {
     const dir = path.join(tmp, `${name}_run${n}`);
     fs.mkdirSync(dir, { recursive: true });
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'render.mjs'), scene, '--out', dir, '--name', name, '--quiet', ...widthArgs, ...sets], { cwd: ROOT, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'render.mjs'), path.resolve(scene), '--out', dir, '--name', name, '--quiet', ...widthArgs, ...sets], { cwd: ROOT, encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`render failed for ${job} (run ${n}):\n${r.stderr}`);
     return JSON.parse(fs.readFileSync(path.join(dir, name + '.json'), 'utf8'));
   });
