@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Render a scene module to PNG and print its sha256.
 //
-//   node bin/render.mjs <scene.mjs> [options]
+//   node bin/render.mjs <scene.mjs|scene.js> [options]
 //     --out DIR        output folder (default: out/<BASE> in the working directory)
 //     --name BASE      file base name (default: the scene file's name without its extension)
 //     --set key=value  scene option (repeatable; numbers and true/false are parsed)
@@ -27,7 +27,7 @@ import { decodePng, quietMask, wordsQuiet, quietOverlaySvg } from '../src/editio
 
 const argv = process.argv.slice(2);
 const scenePath = argv[0];
-if (!scenePath || scenePath.startsWith('--')) { console.error('usage: render.mjs <scene.mjs> [--out DIR] [--name BASE] [--set k=v] [--keep] [--preview PX] [--crop x,y,w,h]'); process.exit(2); }
+if (!scenePath || scenePath.startsWith('--')) { console.error('usage: render.mjs <scene.mjs|scene.js> [--out DIR] [--name BASE] [--set k=v] [--keep] [--preview PX] [--crop x,y,w,h]'); process.exit(2); }
 const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
 const all = (k) => argv.flatMap((a, i) => (a === k ? [argv[i + 1]] : []));
 const parse = (v) => (v === 'true' ? true : v === 'false' ? false : v !== '' && !isNaN(+v) ? +v : v);

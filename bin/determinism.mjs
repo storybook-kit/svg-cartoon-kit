@@ -3,7 +3,7 @@
 // fresh Node process into its own empty folder, and compare the sha256 of the
 // SVG and the PNG.
 //
-//   node bin/determinism.mjs <scene.mjs>[::key=value,key=value] ... [--report DIR] [--width PX]
+//   node bin/determinism.mjs <scene.mjs|scene.js>[::key=value,key=value] ... [--report DIR] [--width PX]
 //
 // Writes determinism.json and determinism.md to the report folder (default
 // out/determinism in the working directory) and exits 1 if any pair differs.
@@ -19,7 +19,7 @@ const reportDir = path.resolve(ri >= 0 ? argv[ri + 1] : path.join('out', 'determ
 const wi = argv.indexOf('--width');
 const widthArgs = wi >= 0 ? ['--width', argv[wi + 1]] : [];
 const jobs = argv.filter((a, i) => !a.startsWith('--') && !(ri >= 0 && i === ri + 1) && !(wi >= 0 && i === wi + 1));
-if (!jobs.length) { console.error('usage: determinism.mjs <scene.mjs>[::k=v,k=v] ... [--report DIR]'); process.exit(2); }
+if (!jobs.length) { console.error('usage: determinism.mjs <scene.mjs|scene.js>[::k=v,k=v] ... [--report DIR]'); process.exit(2); }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cartoon-det-'));
 const rows = [];

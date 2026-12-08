@@ -29,13 +29,16 @@ make verify
 | Option | Effect |
 |---|---|
 | `--set key=value` | a scene option (repeatable) |
-| `--out DIR` | output folder (default `out/<scene>`) |
+| `--out DIR` | output folder (default `out/<name>` under the working directory) |
+| `--name BASE` | file base name (default the scene file's name without its extension) |
 | `--keep` | write the next free `_vN` instead of overwriting; a kept version is never overwritten |
 | `--preview PX` | also write a preview PNG PX wide |
 | `--crop x,y,w,h` | also write a native-pixel crop (repeatable) |
 | `--width PX` | render the PNG PX wide (the picture scales) |
 | `--strict-layout` | refuse (write nothing, status 3) a page that breaks its layout rules or whose words area is busy |
 | `--quiet-map` | also write a map of the words area's busy cells, the fold strip, the margins and the registered faces |
+
+`bin/render.mjs` and `bin/determinism.mjs` write their default output under the working directory (since 0.1.2; before, under the kit's own folder), so a clone and an installed kit behave alike; run them from the kit's root to keep the old place. The scripts in `scripts/` build this repository's own sheets and editions, and write under the kit's `out/` from any directory.
 
 ## How a picture is built
 
