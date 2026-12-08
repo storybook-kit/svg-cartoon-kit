@@ -16,7 +16,7 @@
     "cartoon-render": "bin/render.mjs"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "render": "node bin/render.mjs",
     "determinism": "node bin/determinism.mjs"
   },
