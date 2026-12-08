@@ -13,7 +13,9 @@
 // --sources  also write <PAGE-ID>_vN.js beside each WebP: the page's scene source at the commit its
 //            master was rendered from (read from the master's JSON record, which must be clean),
 //            with its imports pointed at the installed kit package and a header naming the kit
-//            release, the renderer and how to render it. No absolute paths are written.
+//            release, the renderer and how to render it. No absolute paths are written. Needs the
+//            gh CLI and, for each master's kit version, a GitHub release v<version> carrying the
+//            <name>-<version>.tgz asset (npm pack of the tag); delivery stops if either is missing.
 // --dry      check everything, write nothing
 //
 // The sample books' limits are checked before anything is written: 2:1, at least 3000 x 1500,
@@ -66,10 +68,15 @@ function requireReleaseAsset(pkg, ver) {
   const tag = `v${ver}`;
   if (!releaseAssets.has(tag)) {
     const r = spawnSync('gh', ['release', 'view', tag, '--repo', KIT_REPO, '--json', 'assets', '--jq', '.assets[].name'], { encoding: 'utf8' });
-    releaseAssets.set(tag, r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null);
+    if (r.error) throw new Error(`--sources needs the gh CLI to check release ${tag} of ${KIT_REPO} (${r.error.code ?? r.error.message})`);
+    if (r.status !== 0) {
+      const why = r.stderr.trim();
+      if (/release not found/i.test(why)) throw new Error(`release ${tag} of ${KIT_REPO} was not found; publish it with ${pkg}-${ver}.tgz (npm pack of the tag) before delivering scene scripts`);
+      throw new Error(`could not check release ${tag} of ${KIT_REPO} with gh (sign in with gh auth login if needed): ${why}`);
+    }
+    releaseAssets.set(tag, r.stdout.split('\n').filter(Boolean));
   }
   const names = releaseAssets.get(tag);
-  if (!names) throw new Error(`release ${tag} of ${KIT_REPO} was not found; publish it with ${pkg}-${ver}.tgz (npm pack of the tag) before delivering scene scripts`);
   if (!names.includes(`${pkg}-${ver}.tgz`)) throw new Error(`release ${tag} of ${KIT_REPO} has no asset ${pkg}-${ver}.tgz (it has: ${names.join(', ') || 'none'})`);
 }
 function sidecar(pageId, stem, rec) {
