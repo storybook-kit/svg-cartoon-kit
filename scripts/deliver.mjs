@@ -50,12 +50,14 @@ function ocrWords(png) {
   return { high: [...high], low: [...low] };
 }
 const KIT_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-// The kit's GitHub repository as an npm install spec, from package.json's repository field.
-const KIT_INSTALL = (() => {
+// The kit's GitHub repository (owner/name), from package.json's repository field. Each release carries
+// the npm pack tarball as an asset; npm 12 refuses git and URL dependencies by default, so a reader
+// downloads it and installs the file.
+const KIT_REPO = (() => {
   const url = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'package.json'), 'utf8')).repository?.url ?? '';
   const m = url.match(/github\.com[/:]([^/]+\/[^/.]+)/);
   if (!m) throw new Error(`package.json's repository (${url || 'none'}) is not a GitHub repository`);
-  return `github:${m[1]}`;
+  return m[1];
 })();
 // The scene's source at the master's commit, imports rewritten from relative paths to the kit package.
 function sidecar(pageId, stem, rec) {
@@ -63,7 +65,7 @@ function sidecar(pageId, stem, rec) {
   if (!v.commit || v.dirty) throw new Error(`${pageId}: master ${stem} was rendered from a dirty or unknown tree; re-render it from a clean checkout`);
   const src = run('git', ['-C', KIT_ROOT, 'show', `${v.commit}:${rec.scene}`]);
   const dir = path.posix.dirname(rec.scene);
-  const pkg = v.kit.split('@')[0];
+  const [pkg, ver] = v.kit.split('@');
   const body = src.replace(/(from\s+|import\s*\(\s*)(['"])(\.{1,2}\/[^'"]+)\2/g, (m, pre, q, rel) => `${pre}${q}${pkg}/${path.posix.normalize(path.posix.join(dir, rel))}${q}`);
   if (/['"]\.{1,2}\//.test(body.replace(/^\s*\/\/.*$/gm, ''))) throw new Error(`${pageId}: a relative import was left in ${rec.scene}`);
   const opts = Object.entries(rec.options).map(([k, val]) => `--set ${k}=${val}`).join(' ');
@@ -71,7 +73,9 @@ function sidecar(pageId, stem, rec) {
     `// ${stem}: page ${pageId} of the cartoon edition of "The Best Puddle in the Whole Farmyard".`,
     `// Rendered with the kit ${v.kit} at commit ${v.commit.slice(0, 12)}, @resvg/resvg-js ${v.resvg_js}, Node ${v.node}.`,
     `// This is ${rec.scene} from that commit, its imports pointed at the installed kit package.`,
-    `// To render, in a project with the kit installed (npm install ${KIT_INSTALL}#v${v.kit.split('@')[1]}):`,
+    `// To render, install the kit's release in a project and run its renderer on this file:`,
+    `//   curl -fLO https://github.com/${KIT_REPO}/releases/download/v${ver}/${pkg}-${ver}.tgz`,
+    `//   npm install ./${pkg}-${ver}.tgz`,
     `//   node node_modules/${pkg}/bin/render.mjs ${stem}.js ${opts} --width ${rec.render_width}`,
     `// That renders the lossless master, ${rec.width} x ${rec.height}, sha256 ${rec.png_sha256}.`,
     `// The WebP beside this file is that master through cwebp -q 92 -m 6.`,
