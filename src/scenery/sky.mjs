@@ -7,7 +7,7 @@
 //   cloudBank({ w, y0, y1, count })    several placed clouds across a band of sky
 //   rain({ w, h, seed })               fine streaks over the page, lighter in the top band
 //
-// A mood names an entry of palette.sky (see cast/puddle/palette.mjs): 'greyMorning',
+// A mood names an entry of palette.sky (see src/scenery/palette.mjs): 'greyMorning',
 // 'whiteGlow', 'firstBlue', 'nearlyMidday', 'midday', 'gathering', 'eveningRain',
 // 'sunset', 'silverRain'. Pass a mood object instead of a name for any other sky.
 import { ellipsePts, rad } from '../core/geom.mjs';

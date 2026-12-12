@@ -1,6 +1,6 @@
 // A picture-book spread's page rules, and a check that the faces and key objects keep them.
 //
-// A spread is two square pages side by side (2:1). The sample books' layout rules:
+// A spread is two square pages side by side (2:1). The layout rules:
 //   words    the calm area the words are set on: by default the top band of both pages,
 //            the top 30 % of the height (the cover's title: the front's top 35 %). No face or
 //            key object in it, and flat colour only (src/edition/quiet.mjs measures it).
@@ -9,7 +9,7 @@
 //   margin   anything important at least 0.5 in (4 % of the height) inside every edge.
 //
 //   const pg = page({ words: 'top' });          // or 'front-top' (cover), 'none', or { x0, y0, x1, y1 }
-//   pg.face('Juniper', placedJuniper);          // her head, from the rig's head anchor
+//   pg.face('tortoise', placedTortoise);        // its head, from the rig's head anchor
 //   pg.key('the puddle', [x0, y0, x1, y1]);     // any key object, as a page box
 //   const svg = pg.stamp(compose({ ... }));     // adds the layout record bin/render.mjs checks
 //
@@ -21,10 +21,10 @@ import { figure, figureBox } from '../figure.mjs';
 // and rendered at 3200 x 1600 with bin/render.mjs --width 3200.
 export const SPREAD = { w: 3000, h: 1500, renderWidth: 3200 };
 
-// Head half-sizes in cast units (Juniper standing = 100) around each rig's head anchor,
-// wide enough to hold the eyes, the bill or snout, and the ears or tuft.
+// Head half-sizes in cast units around each rig's head anchor, wide enough to hold the eyes,
+// the mouth and anything on the head. A rig not listed gets [30, 30]; face() takes an override.
 const HEAD = {
-  juniper: [34, 40], bertram: [62, 52], fennel: [22, 18], sprig: [22, 22], clementine: [20, 22],
+  tortoise: [10, 9],
 };
 
 const round = (v) => Math.round(v);

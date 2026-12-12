@@ -2,7 +2,7 @@
 // part model (src/figure.mjs); randomness comes in as a seeded stream.
 import { rad } from '../core/geom.mjs';
 import { rng } from '../core/rng.mjs';
-import defaultPalette from '../../cast/puddle/palette.mjs';
+import defaultPalette from './palette.mjs';
 
 export const PAL = defaultPalette;
 export const stream = (seed, label) => rng(seed, label);

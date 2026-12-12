@@ -2,7 +2,7 @@
 //
 //   export default async ({ style = 'flat' } = {}) => compose({
 //     style: await loadStyle(style), w: 3000, h: 1500, seed: 7,
-//     build: ({ draw, ctx, doc }) => [ draw(sky), draw(place(juniper(...), {...})) ],
+//     build: ({ draw, ctx, doc }) => [ draw(sky), draw(place(tortoise(...), {...})) ],
 //   });
 //
 // A style module default-exports:

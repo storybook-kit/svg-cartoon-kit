@@ -7,7 +7,7 @@
 // ctx options (all optional; pass them to compose() for a page or to draw(fig, {...})
 // for one figure):
 //   ink        the pen's colour                                   default '#2a1620'
-//   line       pen weight in px for a duckling-sized character at 3 px per cast unit
+//   line       pen weight in px for a character about 100 cast units tall at 3 px per cast unit
 //              (it runs from about 0.65 of this on the lit side to 1.3 underneath)   default 10
 //   sceneLine  pen weight in px for near scenery                  default 6.5
 //   role       'character' | 'scenery': overrides the guess (a figure with a pose or an

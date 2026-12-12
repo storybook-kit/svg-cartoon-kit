@@ -1,9 +1,9 @@
-// Puddles: the best puddle and every stage of its drying, the many puddles of a rainy
+// Puddles: one puddle and every stage of its drying, the many puddles of a rainy
 // evening, rain rings, a floating leaf, and the helper that draws a puddle with its
 // reflections.
 //
 //   puddle({ rx, ry, level, dry })     one puddle bed, local units, centre at 0,0
-//   PUDDLE_STAGES                      the book's stages as { level, dry } presets
+//   PUDDLE_STAGES                      the stages of a drying puddle as { level, dry } presets
 //   drawPuddle({ doc, draw }, pud, { figures, sky, horizon, over })   markup: puddle + reflections
 //   puddleField({ w, h, top, plane })  many placed puddles of every size
 //   rainRings({ rx, ry, count })       rings spreading on water, to draw over a puddle
@@ -18,15 +18,15 @@ import { g as group } from '../core/svg.mjs';
 import { PAL, stream, blob, blade, lens, crescent, arc, softPoly, clamp, mixn, scalePts, shiftPts } from './shapes.mjs';
 import { plane as makePlane } from './ground.mjs';
 
-// The stages of the best puddle through the book. `level` is how much of the bed's
+// The stages of a puddle as it dries. `level` is how much of the bed's
 // radius still holds water; `dry` (once the water is gone) runs from a dark damp patch
 // (0) through cracking at the edges to dry cracked mud like a jigsaw (1).
 export const PUDDLE_STAGES = {
-  full: { level: 1 },            // big enough for Bertram with room to spare
+  full: { level: 1 },            // brim full
   rim: { level: 0.93 },          // drawn back a little: a thin dark rim of wet mud all round
-  bertram: { level: 0.74 },      // Bertram could only just fit
-  pair: { level: 0.47 },         // fits Juniper and Fennel together
-  juniper: { level: 0.2 },       // a thin pool no bigger than Juniper
+  shrinking: { level: 0.74 },    // a wide band of wet mud showing
+  half: { level: 0.47 },         // about half the bed
+  small: { level: 0.2 },         // a thin pool in the middle
   damp: { level: 0, dry: 0.3 },  // a damp patch, paling and cracking at its edges
   cracked: { level: 0, dry: 1 }, // dry cracked mud
 };
@@ -307,7 +307,7 @@ export function splash({ r = 150, count = 14, squash = 0.3, fan = 170, seed = 1,
 
 // Many puddles of every size across the yard, already placed, far ones first.
 //   count     how many                 size   [min, max] bed rx at scale 1
-//   clear     [{ cx, cy, rx, ry }] ellipses to keep free (the best puddle, the cast)
+//   clear     [{ cx, cy, rx, ry }] ellipses to keep free (the main puddle, the characters)
 //   include   extra puddles to add by hand: [{ x, y, rx }] (one just right for a snail)
 //   rings     true to add rain rings to the larger ones
 // Each entry is a placed puddle figure; draw it with draw(fig) or through drawPuddle

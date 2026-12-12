@@ -38,7 +38,7 @@ make verify
 | `--strict-layout` | refuse (write nothing, status 3) a page that breaks its layout rules or whose words area is busy |
 | `--quiet-map` | also write a map of the words area's busy cells, the fold strip, the margins and the registered faces |
 
-`bin/render.mjs` and `bin/determinism.mjs` write their default output under the working directory (since 0.1.2; before, under the kit's own folder), so a clone and an installed kit behave alike; run them from the kit's root to keep the old place. The scripts in `scripts/` build this repository's own sheets and editions, and write under the kit's `out/` from any directory.
+`bin/render.mjs` and `bin/determinism.mjs` write their default output under the working directory (since 0.1.2; before, under the kit's own folder), so a clone and an installed kit behave alike; run them from the kit's root to keep the old place. The scripts in `scripts/` build this repository's own sheets and deliveries, and write under the kit's `out/` from any directory.
 
 ## How a picture is built
 
@@ -56,15 +56,13 @@ make verify
 | `textured` | no outlines; print grain and dithered shading, ink slightly out of register, paper over the page |
 | `debug` | plain fills and part outlines, for checking rigs |
 
-`scripts/comparison.mjs` lays one character card and one scene per style on a labelled sheet with each picture's determinism proof. `explore/toon3d/` is a separate exploration of the same duckling as a three.js model with a toon ramp, rendered in pinned headless Chromium by a 3D kit's harness; it is not part of the SVG kit and needs that harness to run.
+`scripts/comparison.mjs` lays one character card and one scene per style on a labelled sheet with each picture's determinism proof.
 
-## The sample cast and the farmyard
+## The example character and the farmyard
 
-`cast/puddle/` holds the cast of the sample book "The Best Puddle in the Whole Farmyard": Juniper the duckling, Bertram the pig, Fennel the frog, Sprig the sparrow and Clementine the snail. Each is a rig with `POSES`, `EXPRESSIONS` and `VIEWS`, a `facing`, a `wade` depth for standing in water, and named anchors (`head`, and more per character). `scale.mjs` sets one unit for the whole cast (Juniper standing is 100), and `palette.mjs` the book's colours and sky moods. `src/rig/` has the shared parts (bead eyes, brows, limbs, pose layering, model sheets).
+`cast/example/` holds the kit's example character, a small tortoise invented for the kit: a rig with `POSES` (walk, rest, alert, tucked), `EXPRESSIONS` (calm, curious, pleased, surprised) and `VIEWS`, a `facing`, a `wade` depth for standing in water, a `phase` for the walk, and named anchors (`head`, `shell`, `top`). `scale.mjs` sets the cast's unit (the shell is 60 long) and its colours. A character of your own follows the same shape: a function from options to a figure, built from the shared parts in `src/rig/` (bead eyes, brows, limbs, pose layering, model sheets). `scenes/test/tortoise_sheet.mjs` is its model sheet, and `scenes/test/thumbs.mjs` renders any model sheet at thumbnail size.
 
-`src/scenery/` builds the farmyard as one place seen by a camera (`farmyard()`, `YARD_PLAN`): sky moods, ground and cobbles, the barn and hollyhocks, fence, bales, trough, apple tree, the pond's reeds, and the best puddle through its stages (`PUDDLE_STAGES`, from full to cracked mud) with reflections, rain rings, splashes and a floating leaf.
-
-`scripts/stylesheet.mjs` renders the cast's style sheet in any style.
+`src/scenery/` builds the farmyard as one place seen by a camera (`farmyard()`, `YARD_PLAN`): sky moods, ground and cobbles, the barn and hollyhocks, fence, bales, trough, apple tree, the pond's reeds, and a puddle through its stages (`PUDDLE_STAGES`, from full to cracked mud) with reflections, rain rings, splashes and a floating leaf. Its colours are in `src/scenery/palette.mjs`; every piece takes another palette of the same shape as `pal`.
 
 ## Picture-book pages
 
@@ -72,7 +70,7 @@ make verify
 
 `src/edition/quiet.mjs` measures the words area the way a lettering kit's quiet mask does: on the 3000 x 1500 frame, in 10 px cells, a cell is busy when its luminance standard deviation is over 9 or the range of the 3 x 3 cell means around it is over 14; busy cells grow 40 px; text keeps 90 px inside the frame and out of x 1390 to 1610. A page passes when its words area has no busy cell.
 
-`scenes/puddle/` is the cartoon edition of the sample book, one scene per page, staged through `common.mjs`. `scripts/edition.mjs draft|master [PAGE ...]` renders drafts with quiet maps, or kept 3200 x 1600 masters that must pass every rule. `scripts/deliver.mjs` turns the picked masters into the sample books' format (WebP at quality 92, `picks.json`). With `--sources`, it also writes each page's scene source beside its WebP and the edition's `toolchain.json`. The book's title is read from `../../manuscript.md` relative to `--to`, and the edition name is the `--to` folder's name. The release tarball must be the masters' commit, file for file.
+A book's pages are scenes like any other, rendered with `bin/render.mjs --quiet-map` for drafts and `--keep --strict-layout --width 3200` for masters that must pass every rule. `scripts/deliver.mjs` turns the picked masters into a book's art folder (WebP at quality 92, `picks.json`). With `--sources`, it also writes each page's scene source beside its WebP and the edition's `toolchain.json`. The book's title is read from `../../manuscript.md` relative to `--to`, and the edition name is the `--to` folder's name. The release tarball must be the masters' commit, file for file.
 
 ## Layout
 
@@ -86,12 +84,9 @@ src/rig/        shared rig parts: eyes, limbs, poses, model sheets
 src/scenery/    the farmyard and the puddle
 src/edition/    page rules and the words area's quiet mask
 src/render.mjs  SVG to PNG with the pinned renderer, tool versions
-cast/puddle/    the sample book's cast, scale and palette
+cast/example/   the example tortoise, its scale and colours
 scenes/test/    test scenes, model sheets and the style comparison's card and scene
-scenes/puddle/  the cartoon edition's pages
-scenes/stylesheet/  the cast style sheet's rows
-scripts/        comparison sheet, style sheet, edition renders and delivery
-explore/toon3d/ a three.js toon exploration (separate harness)
+scripts/        comparison sheet and delivery
 assets/fonts/   Andika (SIL Open Font License), used only for labels on contact sheets
 test/           node --test checks
 ```
