@@ -1,11 +1,10 @@
 // Every scenery piece on one sheet, with no lettering. Top to bottom:
-//   rows 1-2   the nine skies of the book (grey morning, white glow, first blue with a
+//   rows 1-2   the nine sky moods (grey morning, white glow, first blue with a
 //              silver-edged cloud, nearly midday, midday sun, gathering clouds, evening
 //              rain, sunset, silver rain) and a low-camera yard
-//   row 3      the best puddle's stages: full, thin wet rim, just fits Bertram, fits Juniper
-//              and Fennel, no bigger than Juniper, damp patch cracking at the edges, dry
-//              cracked mud
-//   row 4      a puddle with reflections; many puddles in the rain; the dedication's spot picture
+//   row 3      a puddle's stages as it dries: full, thin wet rim, shrinking, half, small,
+//              damp patch cracking at the edges, dry cracked mud
+//   row 4      a puddle with reflections; many puddles in the rain; a small spot picture
 //   row 5      barn wall with door, eaves, drips, nest and hollyhocks; fence
 //   row 6      round hay bales and square ones, trough, apple tree with swing, pond edge (still and bent)
 //   row 7      the whole yard staged by farmyard(): the usual side, and the reverse side with a low camera
@@ -14,7 +13,7 @@ import { el, g } from '../../src/core/svg.mjs';
 import { ellipsePts } from '../../src/core/geom.mjs';
 import { figure, place } from '../../src/figure.mjs';
 import { compose, loadStyle } from '../../src/compose.mjs';
-import palette from '../../cast/puddle/palette.mjs';
+import palette from '../../src/scenery/palette.mjs';
 import {
   sky, sun, glow, cloud, cloudBank, rain, drops, plane, yard, hills, cobbles, cobble, grassTuft, grassEdge, duckPrints, vignette,
   puddle, drawPuddle, puddleField, rainRings, wadeRings, splash, floatingLeaf, PUDDLE_STAGES, barnWall, eaveDrips, hollyhock, hollyhockRow,
@@ -156,7 +155,7 @@ export default async function sceneSheet({ style = 'debug', seed = 5 } = {}) {
         put(rain({ w, h, seed: 9, count: 70, len: [30, 70], width: 2, lightAbove: h * 0.3, mood: 'eveningRain' }));
       });
       panel(GAP + 2160, y4, W - GAP * 2 - 2160, RH, (put, w, h) => {
-        // the dedication's spot picture: open paper, a wash of ground, one puddle, one cloud in it
+        // a small spot picture: open paper, a wash of ground, one puddle, one cloud in it
         put(vignette({ rx: 360, ry: 120, seed: 3 }), { x: w / 2, y: 330 });
         const pud = place(puddle({ rx: 210, ry: 62, seed: 9, streaks: 2, sparkles: 1, tint: 0.3, sky: ['#cfdbe4', '#a9bccb'] }), { x: w / 2 + 30, y: 322 });
         const oneCloud = place(cloud({ w: 190, h: 56, seed: 4, mood: 'greyMorning', under: 0.36 }), { x: w / 2 + 40, y: 120 });
@@ -214,7 +213,7 @@ export default async function sceneSheet({ style = 'debug', seed = 5 } = {}) {
         ground(put, w, h, 200, 24);
         put(pondEdge({ width: 620, height: 360, seed: 15 }), { x: w, y: 330 });
         put(yard({ w, h: 400, top: 328, plane: plane({ eye: 128, base: h, f: 900 }), seed: 31, patches: 3, pebbles: 5 }));
-        // the same pond with every reed bent by a wave, as when Fennel sings
+        // the same pond with every reed bent by a wave
         put(pondEdge({ width: 620, height: 360, seed: 15, bend: (t) => 0.42 * Math.sin(t * 5 + 0.6) }), { x: w, y: h });
       });
 
@@ -229,7 +228,7 @@ export default async function sceneSheet({ style = 'debug', seed = 5 } = {}) {
         if (opts.mood === 'midday') afterSky.push(draw(place(sun({ r: 90 * k, rays: 12 }), { x: w * 0.93, y: h * 0.14 })));
         drawStage({ draw }, stage, { afterSky, extras: [{ y: stage.puddle.cy - stage.puddle.ry, markup: drawPuddle({ doc, draw }, pud, { sky: stage.sky, horizon: stage.top }) }] }).forEach((m) => put.raw(m));
       });
-      staged(GAP, { view: 'usual', mood: 'nearlyMidday', wet: 0.5 }, PUDDLE_STAGES.pair);
+      staged(GAP, { view: 'usual', mood: 'nearlyMidday', wet: 0.5 }, PUDDLE_STAGES.half);
       // the other side of the patch, the camera down at a snail's height: the reeds bend
       staged(GAP * 2 + SWd, { view: 'reverse', mood: 'midday', wet: 0, eye: 1010 * (SWd / 3000), height: 150, show: { pondBend: (t) => 0.3 * Math.sin(t * 6) } }, PUDDLE_STAGES.cracked);
 

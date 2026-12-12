@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { page, layoutOf } from '../src/edition/page.mjs';
 import { figure, place } from '../src/figure.mjs';
 
-const head = (x, y) => place({ ...figure('juniper', [{ name: 'b', kind: 'shape', pts: [[-10, -10], [10, -10], [10, 10]] }]), anchors: { head: [0, -60] } }, { x, y, s: 1 });
+const head = (x, y) => place({ ...figure('tortoise', [{ name: 'b', kind: 'shape', pts: [[-10, -10], [10, -10], [10, 10]] }]), anchors: { head: [0, -60] } }, { x, y, s: 1 });
 
 test('a face clear of the words, the fold and the edges passes', () => {
   const pg = page({ w: 3000, h: 1500 });
-  pg.face('Juniper', head(2200, 1100));
+  pg.face('tortoise', head(2200, 1100));
   assert.deepEqual(pg.breaches(), []);
 });
 

@@ -8,12 +8,12 @@
 //
 // Yard units: X runs east (to the right from the usual side), Z runs north (away from
 // the usual camera, which stands at X 0, Z 0). A thing `reach` units from the camera is
-// drawn at scale 1 on a 3000 px wide page; the best puddle lies about that far away.
+// drawn at scale 1 on a 3000 px wide page; the puddle lies about that far away.
 //
 // The usual side: the barn along the left with hollyhocks along its wall, the pond's
 // reedy edge in the near left corner, three round hay bales beyond the far end of the
 // barn wall, the apple tree with its swing and the tin trough by the fence in the
-// middle distance, the best puddle in the open middle toward the right.
+// middle distance, the puddle in the open middle toward the right.
 // The reverse side (the camera north of the puddle, looking back south): left and right
 // swap, the barn, bales, tree and trough are behind the camera, the pond lies across
 // the yard on the right, and the yard's southern fence and the hills close the view.
@@ -48,7 +48,7 @@ export const YARD_PLAN = {
     { x: -990, z: 850, count: 7, seed: 23 },
     { x: 1150, z: 700, count: 5, seed: 24 },
   ],
-  // Clementine's way across the yard, one stop a spread
+  // named places to stand, along a way across the yard
   route: {
     hollyhocks: [-3350, 3160], firstCobbles: [-1610, 1960], barnEnd: [-640, 3080], bales: [330, 2700],
     swing: [2560, 2960], trough: [2760, 2640],
@@ -85,8 +85,8 @@ export function camera({ w = 3000, view = 'usual', eye = null, height = 518, f =
 //   top       page y of the far edge of the yard
 //   sky       the sky figure            far      figures behind the yard (hills)
 //   ground    the yard figure           items    [{ name, fig, y }] every piece, placed, far to near
-//   puddle    { cx, cy, rx, ry } where the best puddle lies on the page (build it with puddle())
-//   spots     { name: { x, y, s } } Clementine's route and other places to stand, on the page
+//   puddle    { cx, cy, rx, ry } where the puddle lies on the page (build it with puddle())
+//   spots     { name: { x, y, s } } the plan's route and other places to stand, on the page
 //   anchors   { perch, eaveLeft, eaveRight, baleTop, swingSeat, troughRim, pondHide } page points
 //
 //   mood      a sky mood                 wet      0..1 how rain-soaked the yard is

@@ -1,12 +1,8 @@
-// Every pose and expression of the cast builds, in both facings, and two
+// Every pose and expression of the example cast builds, in both facings, and two
 // builds of the same figure are identical.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { juniper, POSES as JP, EXPRESSIONS as JE, VIEWS as JV } from '../cast/puddle/juniper.mjs';
-import { bertram, POSES as BP, EXPRESSIONS as BE, VIEWS as BV } from '../cast/puddle/bertram.mjs';
-import { fennel, POSES as FP, EXPRESSIONS as FE, VIEWS as FV } from '../cast/puddle/fennel.mjs';
-import { sprig, POSES as SP, EXPRESSIONS as SE, VIEWS as SV } from '../cast/puddle/sprig.mjs';
-import { clementine, POSES as CP, EXPRESSIONS as CE, VIEWS as CV } from '../cast/puddle/clementine.mjs';
+import { tortoise, POSES, EXPRESSIONS, VIEWS } from '../cast/example/tortoise.mjs';
 import { place, reflect } from '../src/figure.mjs';
 import debug from '../src/styles/debug.mjs';
 import { inside } from '../src/rig/shapes.mjs';
@@ -47,7 +43,7 @@ function sweep(name, make, poses, exprs, views) {
   });
   test(`${name}: wading cuts at the waterline and reflects`, () => {
     for (const pose of poses) {
-      const fig = make({ pose, wade: { juniper: 8, bertram: 40, fennel: 4, sprig: 8, clementine: 3 }[name] });
+      const fig = make({ pose, wade: { tortoise: 3 }[name] });
       checkFigure(fig, `${name} wading ${pose}`);
       for (const p of fig.parts) if (!p.clip) for (const [, y] of p.pts) assert.ok(y <= 1e-6, `${name} ${pose}: ${p.name} stays above the water`);
       assert.equal(fig.contact, null);
@@ -62,75 +58,39 @@ function sweep(name, make, poses, exprs, views) {
   });
 }
 
-sweep('juniper', juniper, JP, JE, JV);
-sweep('bertram', bertram, BP, BE, BV);
-sweep('fennel', fennel, FP, FE, FV);
-sweep('sprig', sprig, SP, SE, SV);
-sweep('clementine', clementine, CP, CE, CV);
+sweep('tortoise', tortoise, POSES, EXPRESSIONS, VIEWS);
 
-test('each small animal carries its mark in every drawing', () => {
-  const has = (fig, name) => fig.parts.some((p) => p.name === name);
-  for (const facing of ['right', 'left']) {
-    for (const pose of FP) for (const expr of FE) assert.ok(has(fennel({ pose, expr, facing }), 'duckweed'));
-    for (const pose of SP) for (const expr of SE) assert.ok(has(sprig({ pose, expr, facing }), 'scruff'));
-    for (const pose of CP) for (const expr of CE) assert.ok(has(clementine({ pose, expr, facing }), 'daisy'));
+const all = () => POSES.flatMap((pose) => EXPRESSIONS.flatMap((expr) => ['right', 'left'].map((facing) => ({ pose, expr, facing }))));
+
+test('tortoise: the lighter top plate is in every drawing', () => {
+  for (const o of all()) assert.ok(tortoise(o).parts.some((p) => p.name === 'plate:top'), `${o.pose}/${o.expr}/${o.facing}`);
+});
+
+test('tortoise: the eye sits inside the head whenever the head is out', () => {
+  for (const o of all()) {
+    const fig = tortoise({ ...o, look: [1, -1] });
+    const head = fig.parts.find((p) => p.name === 'head');
+    if (o.pose === 'tucked') { assert.equal(head, undefined, 'tucked: no head'); continue; }
+    const eye = fig.parts.find((p) => p.name === 'eye');
+    const c = eye.pts.reduce((a, q) => [a[0] + q[0] / eye.pts.length, a[1] + q[1] / eye.pts.length], [0, 0]);
+    assert.ok(inside(c, head.pts), `${o.pose}/${o.expr}/${o.facing}: eye at ${c}`);
   }
 });
 
-test('juniper: the curl hooks forward, toward her bill, in both facings', () => {
-  for (const [facing, dir] of [['right', 1], ['left', -1]]) {
-    const fig = juniper({ facing });
-    const t = fig.parts.find((p) => p.name === 'tuft');
-    const root = t.pts[0][0];
-    const reach = Math.max(...t.pts.map((q) => (q[0] - root) * dir));
-    assert.ok(reach > 5, `${facing}: the hook reaches forward of its root`);
-    assert.ok((fig.anchors.billTip[0] - fig.anchors.head[0]) * dir > 0, `${facing}: the bill is on that side too`);
-  }
+test('tortoise: tucked in, the shell rests on the ground with no legs showing', () => {
+  const fig = tortoise({ pose: 'tucked' });
+  assert.ok(!fig.parts.some((p) => p.name.startsWith('leg')));
+  const shell = fig.parts.find((p) => p.name === 'shell');
+  assert.ok(Math.abs(Math.max(...shell.pts.map(([, y]) => y))) < 1e-6, 'the shell touches y 0');
 });
 
-test('juniper: the bill clears both eyes at every expression, pose, look, view and facing', () => {
-  let least = Infinity;
-  for (const expr of JE) for (const pose of JP) for (const look of [[0, 0], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const view of JV) for (const facing of ['right', 'left']) {
-    const fig = juniper({ expr, pose, look, view, facing });
-    const bill = fig.parts.find((p) => p.name === 'bill').pts;
-    for (const name of ['eyeNear', 'eyeFar']) {
-      const eye = fig.parts.find((p) => p.name === name);
-      if (eye.kind !== 'mark') continue;      // closed eyes are lines
-      for (const a of eye.pts) {
-        assert.ok(!inside(a, bill), `${expr}/${pose}/${look}/${view}/${facing}: ${name} overlaps the bill`);
-        for (const q of bill) least = Math.min(least, Math.hypot(a[0] - q[0], a[1] - q[1]));
-      }
-    }
-  }
-  assert.ok(least > 1.5, `least gap ${least.toFixed(2)} units`);
+test('tortoise: the walk steps the legs through four different phases', () => {
+  const legs = (phase) => JSON.stringify(tortoise({ pose: 'walk', phase }).parts.filter((p) => p.name.startsWith('leg')));
+  assert.equal(new Set([0, 1, 2, 3].map(legs)).size, 4);
+  assert.equal(legs(4), legs(0));
 });
 
-test('bertram: a heart shows in every view and pose, whichever way he faces', () => {
-  for (const pose of BP) for (const facing of ['right', 'left']) for (const view of BV) {
-    const fig = bertram({ pose, facing, view });
-    assert.equal(fig.heart, true);
-    assert.ok(fig.parts.some((p) => p.name === 'heart'), `${pose}/${facing}/${view}`);
-  }
-  assert.equal(bertram({ facing: 'right' }).view, 'side', 'facing right is a plain side view');
-  assert.equal(bertram({ facing: 'right', view: 'turned' }).view, 'turned');
-  const snoutX = (f) => bertram({ facing: f }).anchors.snout[0];
-  assert.ok(snoutX('right') > 0 && snoutX('left') < 0, 'his snout points the way he faces');
-});
-
-test('bertram: a closed mouth line stays on his face in every expression, pose, look and facing', () => {
-  for (const expr of BE) for (const pose of BP) for (const facing of ['right', 'left']) for (const view of ['side', 'turned']) for (const look of [[0, 0], [0, 1], [1, -1], [-1, 1]]) {
-    const fig = bertram({ expr, pose, facing, view, look });
-    const line = fig.parts.find((p) => p.name === 'mouthLine');
-    if (!line || line.closed) continue;        // an open mouth has its own jaw
-    const face = ['head', 'snout'].map((n) => fig.parts.find((p) => p.name === n).pts);
-    for (const q of line.pts) assert.ok(face.some((f) => inside(q, f)), `${expr}/${pose}/${facing}/${view}/${look}: mouth line leaves the silhouette`);
-  }
-});
-
-test('sprig: the scruffy feather breaks the line of his back from either side', () => {
-  for (const facing of ['right', 'left']) for (const expr of SE) {
-    const fig = sprig({ facing, expr });
-    const top = (name) => Math.min(...fig.parts.find((p) => p.name === name).pts.map((q) => q[1]));
-    assert.ok(top('scruff') < top('body') - 6, `${facing}/${expr}: it rises above the back`);
-  }
+test('tortoise: facing left mirrors the anchors', () => {
+  const r = tortoise({ facing: 'right' }).anchors, l = tortoise({ facing: 'left' }).anchors;
+  for (const k of Object.keys(r)) assert.deepEqual(l[k], [-r[k][0], r[k][1]], k);
 });

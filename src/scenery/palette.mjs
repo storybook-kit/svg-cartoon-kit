@@ -1,6 +1,6 @@
-// The colours of "The Best Puddle in the Whole Farmyard": buttercup yellow, barn red,
-// hollyhock pink, mud brown, sky blue and puddle silver, and the tones built around them.
-// Scenery in src/scenery takes a palette of this shape and defaults to this one.
+// The farmyard's default colours: buttercup yellow, barn red, hollyhock pink, mud brown, sky blue
+// and puddle silver, and the tones built around them. Scenery in src/scenery takes a palette of
+// this shape and defaults to this one; pass another of the same shape as `pal`.
 
 // A sky mood: gradient stops from the top of the sky to the horizon, and the three tones
 // of its clouds (body, underside, edge light).

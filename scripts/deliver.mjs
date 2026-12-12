@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// Deliver an edition's picked pages to a sample-books art folder: each picked lossless master
+// Deliver an edition's picked pages to a book's art folder: each picked lossless master
 // becomes <PAGE-ID>_vN.webp (cwebp -q 92 -m 6), other versions of a picked page are removed
 // from the folder, and picks.json maps every page id to its file.
 //
-//   node scripts/deliver.mjs --picks editions/puddle/picks.json --masters DIR --to ART_DIR [--ocr] [--dry]
+//   node scripts/deliver.mjs --picks editions/<edition>/picks.json --masters DIR --to ART_DIR [--ocr] [--dry]
 //
-// --picks    { "PUDDLE-01": "PUDDLE-01_v3", ... }: the master each page uses (DIR/<stem>.png)
+// --picks    { "BOOK-01": "BOOK-01_v3", ... }: the master each page uses (DIR/<stem>.png)
 // --masters  the folder of kept masters (bin/render.mjs --keep writes <stem>_vN.png there)
-// --to       the edition's art folder, e.g. <sample-books>/books/the-best-puddle/art/cartoon
+// --to       the edition's art folder, e.g. <books>/books/<book>/art/cartoon
 // --ocr      run tesseract on each master; a word of 3 or more letters read at confidence 80 or more
 //            stops the delivery, and low-confidence fragments (texture) are listed
 // --sources  also write <PAGE-ID>_vN.js beside each WebP: the page's scene source at the commit its
 //            master was rendered from (read from the master's JSON record, which must be clean),
 //            with its imports pointed at the installed kit package and a header naming the kit
-//            release, the renderer and how to render it; and toolchain.json (sample-books'
-//            scene-scripts/1): the release tarball's URL and sha256, the kit's exact dependency
+//            release, the renderer and how to render it; and toolchain.json (the book
+//            repository's scene-scripts/1): the release tarball's URL and sha256, the kit's exact dependency
 //            pins, the Node version and the render arguments, which every header repeats. All picks
 //            must share one toolchain. No absolute paths are written. Needs the gh CLI, curl, tar and
 //            network access (it downloads the release tarball), and for the kit version a GitHub
@@ -27,7 +27,7 @@
 //            is refused, so they never fall out of step with the pages.
 // --dry      check everything, write nothing
 //
-// The sample books' limits are checked before anything is written: 2:1, at least 3000 x 1500,
+// The book art limits are checked before anything is written: 2:1, at least 3000 x 1500,
 // at most 4,000,000 bytes per WebP.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -123,7 +123,7 @@ function verifyTarball(a, tag, sha, pkg, ver, commit) {
     return manifest.dependencies ?? {};
   } catch (e) { return e; }
 }
-// The toolchain a master was rendered with, as sample-books' toolchain.json (scene-scripts/1) records it.
+// The toolchain a master was rendered with, as a book repository's toolchain.json (scene-scripts/1) records it.
 // The pins are the dependencies of the release tarball, which must be exact versions; the record must
 // name the same resvg-js.
 function toolchainOf(pageId, rec) {
@@ -140,7 +140,7 @@ function toolchainOf(pageId, rec) {
     render_args: [...Object.entries(rec.options).flatMap(([k, val]) => ['--set', `${k}=${val}`]), '--width', String(rec.render_width)],
   };
 }
-// toolchain.json as sample-books keeps it: one key per line, lists and maps on one line.
+// toolchain.json as a book repository keeps it: one key per line, lists and maps on one line.
 const toolchainJson = (t) => '{\n' + Object.entries(t).map(([k, v]) => `  ${JSON.stringify(k)}: ${typeof v === 'object'
   ? JSON.stringify(v, null, 1).replace(/\n\s*/g, ' ').replace(/^([[{]) /, '$1').replace(/ ([\]}])$/, '$1')
   : JSON.stringify(v)}`).join(',\n') + '\n}\n';
@@ -222,7 +222,7 @@ if (dry) { console.log('dry run: nothing written'); process.exit(0); }
 
 fs.mkdirSync(to, { recursive: true });
 // Each file lands whole (a temporary name, then a rename). toolchain.json goes first: if the delivery stops
-// part way, the headers still name the old toolchain and sample-books' check reports the mismatch.
+// part way, the headers still name the old toolchain and the book repository's check reports the mismatch.
 // A temporary file left by an interrupted delivery is removed first, and one that fails to write is removed.
 for (const f of fs.readdirSync(to)) if (/^\..+\.partial$/.test(f)) fs.rmSync(path.join(to, f));
 const place = (name, write) => {
